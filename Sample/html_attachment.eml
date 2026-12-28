@@ -1,0 +1,19 @@
+From: Parcel Service <delivery@parcels.example>
+To: student@university.example
+Subject: Final notice: missed delivery
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/plain; charset="utf-8"
+
+We could not deliver your parcel. Open the attached form to rebook.
+
+--sample-boundary
+Content-Type: application/octet-stream; name="delivery_form.html"
+Content-Disposition: attachment; filename="delivery_form.html"
+Content-Transfer-Encoding: base64
+
+SGFybWxlc3MgcGxhY2Vob2xkZXIgdGV4dCBmb3IgdGVzdGluZy4gVGhpcyBpcyBub3QgYSByZWFsIGZpbGUgb2YgdGhpcyB0eXBlLgo=
+--sample-boundary--

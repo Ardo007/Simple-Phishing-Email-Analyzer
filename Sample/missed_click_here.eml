@@ -1,0 +1,9 @@
+From: Document Share <share@document-share.example>
+To: student@university.example
+Subject: A file was shared with you
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>A colleague shared a file with you.</p>
+<a href="https://login.document-share.example">Click here to sign in and view it</a>

@@ -1,0 +1,9 @@
+From: Head of Department <head@university.example>
+Reply-To: head@university.example, head.office@mailbox.example
+To: student@university.example
+Subject: Quick favour
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Are you free? I need some help with a purchase. Reply by email, I am in a meeting.

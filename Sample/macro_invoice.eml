@@ -1,0 +1,19 @@
+From: Accounts <billing@supplier.example>
+To: student@university.example
+Subject: Invoice 4821
+Authentication-Results: mx.university.example; spf=softfail; dkim=none; dmarc=none
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/plain; charset="utf-8"
+
+Please find the invoice attached. Enable editing to view it.
+
+--sample-boundary
+Content-Type: application/octet-stream; name="invoice_4821.docm"
+Content-Disposition: attachment; filename="invoice_4821.docm"
+Content-Transfer-Encoding: base64
+
+SGFybWxlc3MgcGxhY2Vob2xkZXIgdGV4dCBmb3IgdGVzdGluZy4gVGhpcyBpcyBub3QgYSByZWFsIGZpbGUgb2YgdGhpcyB0eXBlLgo=
+--sample-boundary--

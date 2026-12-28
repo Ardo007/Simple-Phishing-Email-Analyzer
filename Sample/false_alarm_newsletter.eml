@@ -1,0 +1,9 @@
+From: Book Shop <news@bookshop.example>
+To: student@university.example
+Subject: New books this month
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>See what is new this month:</p>
+<a href="https://click.mail-tracker.example/r/123">www.bookshop.example</a>

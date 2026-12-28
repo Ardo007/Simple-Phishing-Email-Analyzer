@@ -1,0 +1,19 @@
+From: Scanner <scanner@office.example>
+To: student@university.example
+Subject: Scanned document
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/plain; charset="utf-8"
+
+Your scanned document is attached.
+
+--sample-boundary
+Content-Type: application/octet-stream; name="scan.pdf.exe"
+Content-Disposition: attachment; filename="scan.pdf.exe"
+Content-Transfer-Encoding: base64
+
+SGFybWxlc3MgcGxhY2Vob2xkZXIgdGV4dCBmb3IgdGVzdGluZy4gVGhpcyBpcyBub3QgYSByZWFsIGZpbGUgb2YgdGhpcyB0eXBlLgo=
+--sample-boundary--

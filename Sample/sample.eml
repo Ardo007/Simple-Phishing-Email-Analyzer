@@ -1,0 +1,10 @@
+From: IT Support <support@university.example>
+Reply-To: helpdesk@account-check.example
+To: student@university.example
+Subject: Urgent: your account will be suspended
+Authentication-Results: mx.university.example; spf=fail; dkim=none; dmarc=fail
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>Verify now to keep your access:</p>
+<a href="http://login.account-check.example">https://university.example</a>

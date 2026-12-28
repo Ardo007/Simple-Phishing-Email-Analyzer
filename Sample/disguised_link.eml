@@ -1,0 +1,9 @@
+From: Streaming Service <info@streaming.example>
+To: student@university.example
+Subject: Update your payment details
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>We could not take your last payment.</p>
+<a href="https://streaming.example@billing-update.example/pay">streaming.example/account</a>

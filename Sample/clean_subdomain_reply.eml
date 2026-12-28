@@ -1,0 +1,9 @@
+From: Student Union <news@university.example>
+Reply-To: chess@clubs.university.example
+To: student@university.example
+Subject: Chess club meets on Thursday
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+The chess club meets on Thursday at 6pm in room 12. Everyone is welcome.

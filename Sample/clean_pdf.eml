@@ -1,0 +1,19 @@
+From: Course Office <courses@university.example>
+To: student@university.example
+Subject: Reading list for next term
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="sample-boundary"
+
+--sample-boundary
+Content-Type: text/plain; charset="utf-8"
+
+The reading list for next term is attached.
+
+--sample-boundary
+Content-Type: application/octet-stream; name="reading_list.pdf"
+Content-Disposition: attachment; filename="reading_list.pdf"
+Content-Transfer-Encoding: base64
+
+SGFybWxlc3MgcGxhY2Vob2xkZXIgdGV4dCBmb3IgdGVzdGluZy4gVGhpcyBpcyBub3QgYSByZWFsIGZpbGUgb2YgdGhpcyB0eXBlLgo=
+--sample-boundary--

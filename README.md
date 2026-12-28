@@ -1,0 +1,99 @@
+# Phishing Email Analyzer
+
+A small command-line tool that reads an `.eml` file, checks it for common signs of phishing, and prints a risk level with the reasons behind it.
+
+**A high score is a prompt to investigate, not proof of phishing. A low score does not mean an email is safe.**
+
+## Usage
+
+You need Python 3.9 or later. There is nothing else to install.
+
+```
+python analyze.py Sample/sample.eml
+```
+
+```
+Risk: High (100 points)
+  +30  Authentication failed: spf=fail, dmarc=fail
+  +25  Reply-To domain (account-check.example) differs from From (university.example)
+  +30  Misleading link: shows university.example but goes to login.account-check.example
+  +15  Urgent wording: "urgent", "verify now", "account will be suspended"
+```
+
+<!-- Save your screenshot as screenshot.png in this folder, then replace this comment with:
+![The analyzer rating a sample email as High risk](screenshot.png)
+-->
+
+The tool only reads the file. It does not open links, run attachments or send anything over the network.
+
+## How the scoring works
+
+Each check adds points at most once, however many problems it finds. If a check has two scores, only the higher one that applies is used.
+
+| Check | Points | What triggers it |
+|---|---|---|
+| Authentication | 30 | SPF, DKIM or DMARC is `fail` or `softfail` in the `Authentication-Results` header |
+| Authentication | 10 | There are no SPF, DKIM or DMARC results, so the sender is unverified |
+| Reply-To | 25 | A Reply-To address uses a different domain from the From address |
+| Links | 30 | The link text shows one domain but the link goes to another |
+| Attachments | 50 | A program or script is attached, such as `.exe`, `.js` or `.bat`. This is High on its own |
+| Attachments | 30 | Another risky file type is attached, such as `.html` or `.docm` |
+| Wording | 15 | Urgent phrases, such as "account suspended" or "verify now" |
+
+The points are added up:
+
+| Total | Risk level |
+|---|---|
+| 0–19 | Low |
+| 20–49 | Medium |
+| 50 or more | High |
+
+I chose the points and thresholds by judgement. They have not been tuned on real phishing data.
+
+## Sample emails
+
+Every email in `Sample` is made up. They use reserved `.example` domains, and the attachments contain only a line of harmless text.
+
+| File | Result | What it shows |
+|---|---|---|
+| `sample.eml` | High (100) | Four warning signs together |
+| `macro_invoice.eml` | High (60) | SPF softfail and a macro-enabled document |
+| `password_expiry.eml` | High (55) | No authentication results, a misleading link and urgent wording |
+| `double_extension.eml` | High (50) | A program named to look like a PDF |
+| `html_attachment.eml` | Medium (45) | An HTML attachment and urgent wording |
+| `disguised_link.eml` | Medium (30) | A real-looking domain placed before an `@` in the link |
+| `reply_to_second_address.eml` | Medium (25) | An outside address hidden second in Reply-To |
+| `false_alarm_newsletter.eml` | Medium (30) | **Wrong result:** a normal newsletter with a tracking link |
+| `missed_click_here.eml` | Low (0) | **Wrong result:** a phishing email that avoids every check |
+| `clean.eml` | Low (0) | A normal email with a link to a subdomain |
+| `clean_pdf.eml` | Low (0) | A normal email with a PDF |
+| `clean_subdomain_reply.eml` | Low (0) | A normal email with replies going to a subdomain |
+
+## Analyze every sample at once
+
+```
+python run-tests.py
+```
+
+This runs `analyze.py` on every `.eml` file in the `Sample` folder. To check more emails, add them to that folder and run it again.
+
+## Limits
+
+- **Passing authentication does not make an email safe.** Attackers can set up SPF, DKIM and DMARC for domains they own.
+- **The authentication header can be forged.** Only results added by your own mail server can be trusted, and the tool cannot tell who added them.
+- **Missing results are not proof of anything.** Some genuine emails have none, for example messages exported from a Sent folder.
+- **Tracking links cause false alarms.** So do links between subdomains of one company, such as `mail.` and `accounts.`.
+- **Links with ordinary text are not checked.** "Click here" does not claim a destination, so there is nothing to compare.
+- **Attachments are judged by name only.** Their contents are not scanned, and archives such as `.zip` are not opened or flagged.
+- **Wording is matched against a short English list.** Other phrases, other languages and text inside images are missed.
+- **Files without a From header are rejected** rather than scored.
+
+## Privacy
+
+Real emails contain personal data. Don't add them to this repository or attach them to issues.
+
+## Possible next steps
+
+- Unit tests for each check on its own
+- VirusTotal lookups for links and attachments
+- A simple web page

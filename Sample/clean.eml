@@ -1,0 +1,10 @@
+From: University Library <library@university.example>
+To: student@university.example
+Subject: Library opening hours next week
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>The library is open from 9am to 8pm next week.</p>
+<p>See the full timetable:</p>
+<a href="https://library.university.example/hours">https://university.example</a>
