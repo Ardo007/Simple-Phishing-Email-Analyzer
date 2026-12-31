@@ -25,8 +25,23 @@ URGENT_PATTERNS = [
     # "account suspended", "account will be suspended", "account has been locked"
     r"\baccount (?:\w+ ){0,3}(?:suspended|locked|disabled|closed|terminated)\b",
     r"\bpassword (?:\w+ ){0,3}(?:expires?|expired)\b",
-    r"\bwithin \d+ hours\b",
+    # A deadline only counts with a demand or a threat, because shops often say
+    # things like "points are added within 48 hours"
+    r"\b(?:must|please|need to|failure to)\b[^.!?]{0,60}\bwithin \d+ hours\b",
+    r"\bwithin \d+ hours,? (?:or (?:your|you|we|the)|otherwise|to avoid)\b",
     r"\bfinal (?:warning|notice)\b",
+]
+
+# Offers of easy money or a vague partnership from a stranger
+SCAM_PATTERNS = [
+    r"\b(?:earn|make|making|earning) (?:some )?(?:extra|additional|easy|passive) (?:income|money|cash)\b",
+    r"\bsplit (?:the |our )?(?:earnings|profits?|income|money)\b",
+    r"\bbenefit financially\b",
+    r"\bfinancial(?:ly)? (?:freedom|free|rewarding)\b",
+    r"\b(?:new |great |exciting )?business (?:opportunity|opportunities|proposal)\b",
+    r"\b(?:work|working) together\b",
+    r"\bguaranteed (?:income|profits?|returns?)\b",
+    r"\bwork from home\b",
 ]
 
 # Link text such as "report.pdf" looks like a domain but is a file name.
@@ -188,19 +203,57 @@ def check_attachments(msg):
     return None
 
 
-def check_urgency(msg):
+def find_phrases(msg, patterns):
+    """Return the first match for each pattern in the subject or body."""
     body, _ = read_body(msg)
     # Collapse line breaks and repeated spaces so phrases still match
     text = " ".join(f"{msg['Subject'] or ''} . {body}".lower().split())
-    found = [match.group() for pattern in URGENT_PATTERNS
-             if (match := re.search(pattern, text))]
+    return [match.group() for pattern in patterns
+            if (match := re.search(pattern, text))]
+
+
+def check_urgency(msg):
+    found = find_phrases(msg, URGENT_PATTERNS)
     if found:
         phrases = ", ".join(f'"{phrase}"' for phrase in found)
         return 15, f"Urgent wording: {phrases}"
     return None
 
 
-CHECKS = [check_auth, check_reply_to, check_links, check_attachments, check_urgency]
+def check_scam_wording(msg):
+    found = find_phrases(msg, SCAM_PATTERNS)
+    # One phrase alone is common in genuine email, so look for at least two
+    if len(found) >= 2:
+        phrases = ", ".join(f'"{phrase}"' for phrase in found)
+        return 20, f"Money or partnership offer: {phrases}"
+    return None
+
+
+def check_junk_verdict(msg):
+    """Use the verdict the mail provider's spam filter left in the headers."""
+    # Outlook: a spam confidence level of 5 or more means spam
+    level = re.match(r"\s*(\d+)", str(msg["X-MS-Exchange-Organization-SCL"] or ""))
+    delivery = str(msg["X-Microsoft-Antispam-Mailbox-Delivery"] or "")
+    # SpamAssassin, used by many other mail servers
+    flag = str(msg["X-Spam-Flag"] or "").strip().lower()
+    status = str(msg["X-Spam-Status"] or "").strip().lower()
+
+    if (level and int(level.group(1)) >= 5 or "RF:JunkEmail" in delivery
+            or flag == "yes" or status.startswith("yes")):
+        # Only a few points, because genuine adverts are often marked as spam too
+        return 15, "Your mail provider marked this as spam"
+    return None
+
+
+CHECKS = [
+    check_auth,
+    check_reply_to,
+    check_links,
+    check_attachments,
+    check_urgency,
+    check_scam_wording,
+    check_junk_verdict,
+]
 
 
 def main():

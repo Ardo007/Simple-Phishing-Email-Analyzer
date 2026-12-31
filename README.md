@@ -39,6 +39,8 @@ Each check adds points at most once, however many problems it finds. If a check 
 | Attachments | 50 | A program or script is attached, such as `.exe`, `.js` or `.bat`. This is High on its own |
 | Attachments | 30 | Another risky file type is attached, such as `.html` or `.docm` |
 | Wording | 15 | Urgent phrases, such as "account suspended" or "verify now" |
+| Scam offers | 20 | At least two phrases about easy money or a partnership, such as "extra income" and "split the earnings" |
+| Junk verdict | 15 | Your mail provider's spam filter marked the email as spam (Outlook and SpamAssassin headers) |
 
 The points are added up:
 
@@ -75,7 +77,7 @@ Every email in `Sample` is made up. They use reserved `.example` domains, and th
 python run-tests.py
 ```
 
-This runs `analyze.py` on every `.eml` file in the `Sample` folder. To check more emails, add them to that folder and run it again.
+This runs `analyze.py` on every `.eml` file in the `Sample` and `Real` folders. To check more emails, add them to a folder and run it again. Put real emails in `Real`, which you may need to create.
 
 ## Limits
 
@@ -85,12 +87,14 @@ This runs `analyze.py` on every `.eml` file in the `Sample` folder. To check mor
 - **Tracking links cause false alarms.** So do links between subdomains of one company, such as `mail.` and `accounts.`.
 - **Links with ordinary text are not checked.** "Click here" does not claim a destination, so there is nothing to compare.
 - **Attachments are judged by name only.** Their contents are not scanned, and archives such as `.zip` are not opened or flagged.
+- **The junk verdict depends on your provider.** Not every provider records it in the email. Spam also isn't the same as phishing, as genuine adverts are often marked as spam, so it only adds a few points.
+- **Friendly scams are hard to spot.** A message that only tries to start a conversation may contain none of the listed phrases, and a genuine business offer may contain several.
 - **Wording is matched against a short English list.** Other phrases, other languages and text inside images are missed.
 - **Files without a From header are rejected** rather than scored.
 
 ## Privacy
 
-Real emails contain personal data. Don't add them to this repository or attach them to issues.
+Real emails contain personal data. Keep them in the `Real` folder, which git ignores, and never in `Sample`. Don't attach them to issues.
 
 ## Possible next steps
 
