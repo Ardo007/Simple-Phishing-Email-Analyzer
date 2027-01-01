@@ -24,4 +24,27 @@ Of the 546 genuine emails this check flagged, 536 had mailing list headers, comp
 | False alarms, `hard_ham` only | 31 of 161 (19.3%) | 27 of 161 (16.8%) |
 | False alarms, my own recent emails | 2 of 36 (5.6%) | 2 of 36 (5.6%) |
 
+## Change 2: ignore a Reply-To that has no address
+
+Genuine PayPal receipts put only a name in Reply-To, and the tool treated that name as a domain. I found this by adding receipts to my own emails, so there are now 43 of them instead of 36.
+
+| Emails | Before | After |
+|---|---|---|
+| Phishing caught | 1072 of 2974 (36.0%) | 1067 of 2974 (35.9%) |
+| False alarms, all SpamAssassin | 47 of 2905 (1.6%) | 47 of 2905 (1.6%) |
+| False alarms, my own recent emails | 5 of 43 (11.6%) | 3 of 43 (7.0%) |
+
+## Change 3: check the sender name
+
+Flags a sender name that mentions a well-known brand, or the recipient's own domain, when the address is from somewhere else.
+
+| Emails | Before | After |
+|---|---|---|
+| Phishing caught | 1067 of 2974 (35.9%) | 1777 of 2974 (59.8%) |
+| False alarms, all SpamAssassin | 47 of 2905 (1.6%) | 48 of 2905 (1.7%) |
+| False alarms, `hard_ham` only | 27 of 161 (16.8%) | 28 of 161 (17.4%) |
+| False alarms, my own recent emails | 3 of 43 (7.0%) | 3 of 43 (7.0%) |
+
+The brands were chosen from these same phishing emails, and one brand (USAA) accounts for many of the matches, so expect a lower catch rate in the final test.
+
 Datasets: [Nazario phishing corpus](https://monkey.org/~jose/phishing/) by Jose Nazario (CC-BY-4.0) and the [SpamAssassin public corpus](https://spamassassin.apache.org/old/publiccorpus/).

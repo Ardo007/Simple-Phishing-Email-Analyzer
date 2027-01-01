@@ -1,10 +1,11 @@
+import json
 import re
 import sys
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from urllib.parse import urlsplit
 
 # Programs and scripts that run as soon as they are opened
@@ -32,6 +33,9 @@ URGENT_PATTERNS = [
     r"\bfinal (?:warning|notice)\b",
 ]
 
+# Brands that phishing often imitates, with the domains they really send from
+BRANDS = json.loads(Path(__file__).with_name("brands.json").read_text(encoding="utf-8"))
+
 # Headers that mailing lists and newsletters add to their emails
 MAILING_LIST_HEADERS = ["List-Id", "List-Post", "List-Unsubscribe", "Mailing-List"]
 
@@ -46,6 +50,9 @@ def load_email(path):
 
 def get_domain(header):
     address = parseaddr(str(header or ""))[1]
+    # Some genuine emails put only a name here, which is not a domain
+    if "@" not in address:
+        return ""
     return address.rpartition("@")[2].lower()
 
 
@@ -62,6 +69,23 @@ def check_reply_to(msg):
     if different:
         domains = ", ".join(dict.fromkeys(different))
         return 25, f"Reply-To domain ({domains}) differs from From ({sender})"
+    return None
+
+
+def check_display_name(msg):
+    """Look for a sender name that claims to be someone the address is not."""
+    name = parseaddr(str(msg["From"] or ""))[0].lower()
+    sender = get_domain(msg["From"])
+
+    for brand, domains in BRANDS.items():
+        claims_brand = re.search(rf"\b{re.escape(brand)}\b", name)
+        if claims_brand and not any(is_within(sender, domain) for domain in domains):
+            return 30, f'Sender name says "{brand}" but the address is from {sender}'
+
+    # Such as "university.example Admin" writing to someone at university.example
+    recipient = get_domain(msg["To"])
+    if recipient and recipient in name and not same_site(sender, recipient):
+        return 30, f"Sender name says {recipient} but the address is from {sender}"
     return None
 
 
@@ -168,6 +192,11 @@ def same_site(a, b):
     return a == b or a.endswith("." + b) or b.endswith("." + a)
 
 
+def is_within(domain, parent):
+    """True if domain is parent or one of its subdomains."""
+    return domain == parent or domain.endswith("." + parent)
+
+
 def check_links(msg):
     _, links = read_body(msg)
     mismatches = []
@@ -218,6 +247,7 @@ def check_urgency(msg):
 CHECKS = [
     check_auth,
     check_reply_to,
+    check_display_name,
     check_links,
     check_attachments,
     check_urgency,
