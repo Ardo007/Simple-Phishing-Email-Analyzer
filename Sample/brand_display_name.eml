@@ -1,0 +1,8 @@
+From: "PayPal Security" <help@random-shop.example>
+To: student@university.example
+Subject: New sign-in to your account
+Authentication-Results: mx.university.example; spf=pass; dkim=pass; dmarc=pass
+Content-Type: text/html; charset=utf-8
+
+<p>We noticed a new sign-in.</p>
+<p><a href="https://random-shop.example/review">Review activity</a></p>

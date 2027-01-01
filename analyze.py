@@ -1,10 +1,11 @@
+import json
 import re
 import sys
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses, parseaddr
 from html.parser import HTMLParser
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from urllib.parse import urlsplit
 
 # Programs and scripts that run as soon as they are opened
@@ -18,12 +19,26 @@ RISKY_EXTENSIONS = {
     ".html", ".htm", ".svg", ".docm", ".xlsm", ".pptm", ".iso", ".img",
 }
 
+# Demands to fix a problem with an account, the usual excuse for a fake login page
+ACCOUNT_PATTERNS = [
+    # "verify your account", "please confirm your billing details"
+    r"\b(?:verify|confirm|validate|re-?validate|authenticate|re-?activate|restore|unlock)"
+    r" (?:\w+ ){0,2}your (?:\w+ ){0,3}"
+    r"(?:account|mailbox|e-?mail|webmail|identity|password|billing|payment|membership|profile|information|details)\b",
+    # "account suspended", "mailbox will be deactivated"
+    r"\b(?:account|mailbox|membership|profile|card) (?:\w+ ){0,3}"
+    r"(?:limited|restricted|suspended|deactivated|blocked|locked|disabled|closed|terminated|cancell?ed|on hold)\b",
+    r"\b(?:mailbox|storage|quota|inbox)\b[^.!?]{0,40}\b(?:full|exceeded|limit)\b",
+    # "pending messages", "emails are on hold"
+    r"\b(?:undelivered|pending|held|blocked|quarantined) (?:\w+ ){0,2}(?:messages?|e-?mails?|mails?)\b",
+    r"\b(?:messages|e-?mails|mails) (?:\w+ ){0,4}(?:pending|held|blocked|quarantined|on hold)\b",
+    r"\b(?:keep|same|current) (?:\w+ ){0,2}password\b",
+]
+
 URGENT_PATTERNS = [
     r"\burgent\b",
     r"\bact now\b",
-    r"\bverify (?:now|immediately|your (?:account|identity|password))\b",
-    # "account suspended", "account will be suspended", "account has been locked"
-    r"\baccount (?:\w+ ){0,3}(?:suspended|locked|disabled|closed|terminated)\b",
+    r"\bverify (?:now|immediately)\b",
     r"\bpassword (?:\w+ ){0,3}(?:expires?|expired)\b",
     # A deadline only counts with a demand or a threat, because shops often say
     # things like "points are added within 48 hours"
@@ -32,17 +47,11 @@ URGENT_PATTERNS = [
     r"\bfinal (?:warning|notice)\b",
 ]
 
-# Offers of easy money or a vague partnership from a stranger
-SCAM_PATTERNS = [
-    r"\b(?:earn|make|making|earning) (?:some )?(?:extra|additional|easy|passive) (?:income|money|cash)\b",
-    r"\bsplit (?:the |our )?(?:earnings|profits?|income|money)\b",
-    r"\bbenefit financially\b",
-    r"\bfinancial(?:ly)? (?:freedom|free|rewarding)\b",
-    r"\b(?:new |great |exciting )?business (?:opportunity|opportunities|proposal)\b",
-    r"\b(?:work|working) together\b",
-    r"\bguaranteed (?:income|profits?|returns?)\b",
-    r"\bwork from home\b",
-]
+# Brands that phishing often imitates, with the domains they really send from
+BRANDS = json.loads(Path(__file__).with_name("brands.json").read_text(encoding="utf-8"))
+
+# Headers that mailing lists and newsletters add to their emails
+MAILING_LIST_HEADERS = ["List-Id", "List-Post", "List-Unsubscribe", "Mailing-List"]
 
 # Link text such as "report.pdf" looks like a domain but is a file name.
 FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|html?|js)$", re.I)
@@ -55,10 +64,17 @@ def load_email(path):
 
 def get_domain(header):
     address = parseaddr(str(header or ""))[1]
+    # Some genuine emails put only a name here, which is not a domain
+    if "@" not in address:
+        return ""
     return address.rpartition("@")[2].lower()
 
 
 def check_reply_to(msg):
+    # Mailing lists often send replies to the list instead of the sender
+    if any(msg[header] for header in MAILING_LIST_HEADERS):
+        return None
+
     sender = get_domain(msg["From"])
     headers = [str(h) for h in msg.get_all("Reply-To", [])]
     # Reply-To can list several addresses, so check them all
@@ -67,6 +83,23 @@ def check_reply_to(msg):
     if different:
         domains = ", ".join(dict.fromkeys(different))
         return 25, f"Reply-To domain ({domains}) differs from From ({sender})"
+    return None
+
+
+def check_display_name(msg):
+    """Look for a sender name that claims to be someone the address is not."""
+    name = parseaddr(str(msg["From"] or ""))[0].lower()
+    sender = get_domain(msg["From"])
+
+    for brand, domains in BRANDS.items():
+        claims_brand = re.search(rf"\b{re.escape(brand)}\b", name)
+        if claims_brand and not any(is_within(sender, domain) for domain in domains):
+            return 30, f'Sender name says "{brand}" but the address is from {sender}'
+
+    # Such as "university.example Admin" writing to someone at university.example
+    recipient = get_domain(msg["To"])
+    if recipient and recipient in name and not same_site(sender, recipient):
+        return 30, f"Sender name says {recipient} but the address is from {sender}"
     return None
 
 
@@ -173,6 +206,11 @@ def same_site(a, b):
     return a == b or a.endswith("." + b) or b.endswith("." + a)
 
 
+def is_within(domain, parent):
+    """True if domain is parent or one of its subdomains."""
+    return domain == parent or domain.endswith("." + parent)
+
+
 def check_links(msg):
     _, links = read_body(msg)
     mismatches = []
@@ -212,48 +250,34 @@ def find_phrases(msg, patterns):
             if (match := re.search(pattern, text))]
 
 
-def check_urgency(msg):
-    found = find_phrases(msg, URGENT_PATTERNS)
-    if found:
-        phrases = ", ".join(f'"{phrase}"' for phrase in found)
+def check_wording(msg):
+    account = find_phrases(msg, ACCOUNT_PATTERNS)
+    urgent = find_phrases(msg, URGENT_PATTERNS)
+    phrases = ", ".join(f'"{phrase}"' for phrase in account + urgent)
+    if account:
+        # Enough to reach Medium without any other warning sign
+        return 20, f"Account demand: {phrases}"
+    if urgent:
         return 15, f"Urgent wording: {phrases}"
-    return None
-
-
-def check_scam_wording(msg):
-    found = find_phrases(msg, SCAM_PATTERNS)
-    # One phrase alone is common in genuine email, so look for at least two
-    if len(found) >= 2:
-        phrases = ", ".join(f'"{phrase}"' for phrase in found)
-        return 20, f"Money or partnership offer: {phrases}"
-    return None
-
-
-def check_junk_verdict(msg):
-    """Use the verdict the mail provider's spam filter left in the headers."""
-    # Outlook: a spam confidence level of 5 or more means spam
-    level = re.match(r"\s*(\d+)", str(msg["X-MS-Exchange-Organization-SCL"] or ""))
-    delivery = str(msg["X-Microsoft-Antispam-Mailbox-Delivery"] or "")
-    # SpamAssassin, used by many other mail servers
-    flag = str(msg["X-Spam-Flag"] or "").strip().lower()
-    status = str(msg["X-Spam-Status"] or "").strip().lower()
-
-    if (level and int(level.group(1)) >= 5 or "RF:JunkEmail" in delivery
-            or flag == "yes" or status.startswith("yes")):
-        # Only a few points, because genuine adverts are often marked as spam too
-        return 15, "Your mail provider marked this as spam"
     return None
 
 
 CHECKS = [
     check_auth,
     check_reply_to,
+    check_display_name,
     check_links,
     check_attachments,
-    check_urgency,
-    check_scam_wording,
-    check_junk_verdict,
+    check_wording,
 ]
+
+
+def analyze(msg):
+    """Run every check and return (risk level, score, findings)."""
+    findings = [result for check in CHECKS if (result := check(msg))]
+    score = sum(points for points, _ in findings)
+    level = "High" if score >= 50 else "Medium" if score >= 20 else "Low"
+    return level, score, findings
 
 
 def main():
@@ -268,10 +292,7 @@ def main():
     if not msg["From"]:
         sys.exit(f"{path} does not look like an email (no From header)")
 
-    findings = [result for check in CHECKS if (result := check(msg))]
-    score = sum(points for points, _ in findings)
-    level = "High" if score >= 50 else "Medium" if score >= 20 else "Low"
-
+    level, score, findings = analyze(msg)
     print(f"Risk: {level} ({score} points)")
     for points, reason in findings:
         print(f"  +{points}  {reason}")
