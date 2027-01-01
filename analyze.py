@@ -32,17 +32,8 @@ URGENT_PATTERNS = [
     r"\bfinal (?:warning|notice)\b",
 ]
 
-# Offers of easy money or a vague partnership from a stranger
-SCAM_PATTERNS = [
-    r"\b(?:earn|make|making|earning) (?:some )?(?:extra|additional|easy|passive) (?:income|money|cash)\b",
-    r"\bsplit (?:the |our )?(?:earnings|profits?|income|money)\b",
-    r"\bbenefit financially\b",
-    r"\bfinancial(?:ly)? (?:freedom|free|rewarding)\b",
-    r"\b(?:new |great |exciting )?business (?:opportunity|opportunities|proposal)\b",
-    r"\b(?:work|working) together\b",
-    r"\bguaranteed (?:income|profits?|returns?)\b",
-    r"\bwork from home\b",
-]
+# Headers that mailing lists and newsletters add to their emails
+MAILING_LIST_HEADERS = ["List-Id", "List-Post", "List-Unsubscribe", "Mailing-List"]
 
 # Link text such as "report.pdf" looks like a domain but is a file name.
 FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|html?|js)$", re.I)
@@ -59,6 +50,10 @@ def get_domain(header):
 
 
 def check_reply_to(msg):
+    # Mailing lists often send replies to the list instead of the sender
+    if any(msg[header] for header in MAILING_LIST_HEADERS):
+        return None
+
     sender = get_domain(msg["From"])
     headers = [str(h) for h in msg.get_all("Reply-To", [])]
     # Reply-To can list several addresses, so check them all
@@ -220,40 +215,21 @@ def check_urgency(msg):
     return None
 
 
-def check_scam_wording(msg):
-    found = find_phrases(msg, SCAM_PATTERNS)
-    # One phrase alone is common in genuine email, so look for at least two
-    if len(found) >= 2:
-        phrases = ", ".join(f'"{phrase}"' for phrase in found)
-        return 20, f"Money or partnership offer: {phrases}"
-    return None
-
-
-def check_junk_verdict(msg):
-    """Use the verdict the mail provider's spam filter left in the headers."""
-    # Outlook: a spam confidence level of 5 or more means spam
-    level = re.match(r"\s*(\d+)", str(msg["X-MS-Exchange-Organization-SCL"] or ""))
-    delivery = str(msg["X-Microsoft-Antispam-Mailbox-Delivery"] or "")
-    # SpamAssassin, used by many other mail servers
-    flag = str(msg["X-Spam-Flag"] or "").strip().lower()
-    status = str(msg["X-Spam-Status"] or "").strip().lower()
-
-    if (level and int(level.group(1)) >= 5 or "RF:JunkEmail" in delivery
-            or flag == "yes" or status.startswith("yes")):
-        # Only a few points, because genuine adverts are often marked as spam too
-        return 15, "Your mail provider marked this as spam"
-    return None
-
-
 CHECKS = [
     check_auth,
     check_reply_to,
     check_links,
     check_attachments,
     check_urgency,
-    check_scam_wording,
-    check_junk_verdict,
 ]
+
+
+def analyze(msg):
+    """Run every check and return (risk level, score, findings)."""
+    findings = [result for check in CHECKS if (result := check(msg))]
+    score = sum(points for points, _ in findings)
+    level = "High" if score >= 50 else "Medium" if score >= 20 else "Low"
+    return level, score, findings
 
 
 def main():
@@ -268,10 +244,7 @@ def main():
     if not msg["From"]:
         sys.exit(f"{path} does not look like an email (no From header)")
 
-    findings = [result for check in CHECKS if (result := check(msg))]
-    score = sum(points for points, _ in findings)
-    level = "High" if score >= 50 else "Medium" if score >= 20 else "Low"
-
+    level, score, findings = analyze(msg)
     print(f"Risk: {level} ({score} points)")
     for points, reason in findings:
         print(f"  +{points}  {reason}")

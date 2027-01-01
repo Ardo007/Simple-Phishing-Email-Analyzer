@@ -34,13 +34,11 @@ Each check adds points at most once, however many problems it finds. If a check 
 |---|---|---|
 | Authentication | 30 | SPF, DKIM or DMARC is `fail` or `softfail` in the `Authentication-Results` header |
 | Authentication | 10 | There are no SPF, DKIM or DMARC results, so the sender is unverified |
-| Reply-To | 25 | A Reply-To address uses a different domain from the From address |
+| Reply-To | 25 | A Reply-To address uses a different domain from the From address. Skipped for mailing lists |
 | Links | 30 | The link text shows one domain but the link goes to another |
 | Attachments | 50 | A program or script is attached, such as `.exe`, `.js` or `.bat`. This is High on its own |
 | Attachments | 30 | Another risky file type is attached, such as `.html` or `.docm` |
 | Wording | 15 | Urgent phrases, such as "account suspended" or "verify now" |
-| Scam offers | 20 | At least two phrases about easy money or a partnership, such as "extra income" and "split the earnings" |
-| Junk verdict | 15 | Your mail provider's spam filter marked the email as spam (Outlook and SpamAssassin headers) |
 
 The points are added up:
 
@@ -70,6 +68,7 @@ Every email in `Sample` is made up. They use reserved `.example` domains, and th
 | `clean.eml` | Low (0) | A normal email with a link to a subdomain |
 | `clean_pdf.eml` | Low (0) | A normal email with a PDF |
 | `clean_subdomain_reply.eml` | Low (0) | A normal email with replies going to a subdomain |
+| `clean_mailing_list.eml` | Low (0) | A mailing list email with replies going to the list |
 
 ## Analyze every sample at once
 
@@ -79,16 +78,26 @@ python run-tests.py
 
 This runs `analyze.py` on every `.eml` file in the `Sample` and `Real` folders. To check more emails, add them to a folder and run it again. Put real emails in `Real`, which you may need to create.
 
+## Measure the accuracy
+
+```
+python evaluate.py <data folder>
+```
+
+This scores labelled phishing and genuine emails, then shows how many were flagged and which checks fired. The data folder needs the Nazario files saved as `phishing-2015.mbox` and so on, and the SpamAssassin archives `easy_ham`, `easy_ham_2` and `hard_ham` as `.tar.bz2`. Your own genuine emails go in `Real/Genuine`.
+
+The 2025 phishing and about 30% of the genuine emails are kept back for one final test with `--final`. See [RESULTS.md](RESULTS.md) for the scores so far.
+
 ## Limits
 
 - **Passing authentication does not make an email safe.** Attackers can set up SPF, DKIM and DMARC for domains they own.
 - **The authentication header can be forged.** Only results added by your own mail server can be trusted, and the tool cannot tell who added them.
 - **Missing results are not proof of anything.** Some genuine emails have none, for example messages exported from a Sent folder.
+- **Mailing list headers can be forged.** An attacker can add one to skip the Reply-To check. I accepted this because mailing lists caused most of the false alarms.
 - **Tracking links cause false alarms.** So do links between subdomains of one company, such as `mail.` and `accounts.`.
 - **Links with ordinary text are not checked.** "Click here" does not claim a destination, so there is nothing to compare.
 - **Attachments are judged by name only.** Their contents are not scanned, and archives such as `.zip` are not opened or flagged.
-- **The junk verdict depends on your provider.** Not every provider records it in the email. Spam also isn't the same as phishing, as genuine adverts are often marked as spam, so it only adds a few points.
-- **Friendly scams are hard to spot.** A message that only tries to start a conversation may contain none of the listed phrases, and a genuine business offer may contain several.
+- **Only phishing is in scope.** Spam and scams that only offer money or start a conversation are not checked for, so they will often score Low.
 - **Wording is matched against a short English list.** Other phrases, other languages and text inside images are missed.
 - **Files without a From header are rejected** rather than scored.
 

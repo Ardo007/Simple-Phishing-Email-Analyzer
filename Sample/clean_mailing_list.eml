@@ -1,0 +1,9 @@
+From: Ann Lee <ann@university.example>
+To: members@lists.club.example
+Reply-To: members@lists.club.example
+Subject: Notes from Tuesday
+List-Id: Club members <members.lists.club.example>
+Authentication-Results: mx.club.example; spf=pass; dkim=pass; dmarc=pass
+Content-Type: text/plain; charset=utf-8
+
+Hi all, here are the notes from Tuesday's meeting. See you next week.
