@@ -47,4 +47,22 @@ Flags a sender name that mentions a well-known brand, or the recipient's own dom
 
 The brands were chosen from these same phishing emails, and one brand (USAA) accounts for many of the matches, so expect a lower catch rate in the final test.
 
+## Change 4: look for demands about an account
+
+The wording check now gives 20 points, enough for Medium, to phrases such as "verify your account" or "pending messages". Other urgent wording still gets 15.
+
+| Emails | Before | After |
+|---|---|---|
+| Phishing caught | 1777 of 2974 (59.8%) | 2201 of 2974 (74.0%) |
+| False alarms, all SpamAssassin | 48 of 2905 (1.7%) | 54 of 2905 (1.9%) |
+| False alarms, `hard_ham` only | 28 of 161 (17.4%) | 28 of 161 (17.4%) |
+| False alarms, my own recent emails | 3 of 43 (7.0%) | 3 of 43 (7.0%) |
+
+I tried two more groups of phrases and left them out:
+
+- "Update your profile" and similar appeared in 2 of my 43 genuine emails.
+- "Unusual sign-in" and similar caught only 21 more phishing emails, and genuine security alerts use the same words.
+
+My own emails include few account alerts, so the real false alarm rate may be higher.
+
 Datasets: [Nazario phishing corpus](https://monkey.org/~jose/phishing/) by Jose Nazario (CC-BY-4.0) and the [SpamAssassin public corpus](https://spamassassin.apache.org/old/publiccorpus/).

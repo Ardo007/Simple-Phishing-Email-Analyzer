@@ -13,11 +13,11 @@ python analyze.py Sample/sample.eml
 ```
 
 ```
-Risk: High (100 points)
+Risk: High (105 points)
   +30  Authentication failed: spf=fail, dmarc=fail
   +25  Reply-To domain (account-check.example) differs from From (university.example)
   +30  Misleading link: shows university.example but goes to login.account-check.example
-  +15  Urgent wording: "urgent", "verify now", "account will be suspended"
+  +20  Account demand: "account will be suspended", "urgent", "verify now"
 ```
 
 <!-- Save your screenshot as screenshot.png in this folder, then replace this comment with:
@@ -39,7 +39,8 @@ Each check adds points at most once, however many problems it finds. If a check 
 | Links | 30 | The link text shows one domain but the link goes to another |
 | Attachments | 50 | A program or script is attached, such as `.exe`, `.js` or `.bat`. This is High on its own |
 | Attachments | 30 | Another risky file type is attached, such as `.html` or `.docm` |
-| Wording | 15 | Urgent phrases, such as "account suspended" or "verify now" |
+| Wording | 20 | Demands about an account or mailbox, such as "verify your account" or "pending messages" |
+| Wording | 15 | Other urgent phrases, such as "act now" or "verify now" |
 
 The points are added up:
 
@@ -57,9 +58,9 @@ Every email in `Sample` is made up. They use reserved `.example` domains, and th
 
 | File | Result | What it shows |
 |---|---|---|
-| `sample.eml` | High (100) | Four warning signs together |
+| `sample.eml` | High (105) | Four warning signs together |
 | `macro_invoice.eml` | High (60) | SPF softfail and a macro-enabled document |
-| `password_expiry.eml` | High (55) | No authentication results, a misleading link and urgent wording |
+| `password_expiry.eml` | High (60) | No authentication results, a misleading link and a demand about a password |
 | `double_extension.eml` | High (50) | A program named to look like a PDF |
 | `html_attachment.eml` | Medium (45) | An HTML attachment and urgent wording |
 | `brand_display_name.eml` | Medium (30) | A sender named "PayPal Security" on an unrelated domain |
@@ -108,6 +109,7 @@ The 2025 phishing and about 30% of the genuine emails are kept back for one fina
 - **Links with ordinary text are not checked.** "Click here" does not claim a destination, so there is nothing to compare.
 - **Attachments are judged by name only.** Their contents are not scanned, and archives such as `.zip` are not opened or flagged.
 - **Only phishing is in scope.** Spam and scams that only offer money or start a conversation are not checked for, so they will often score Low.
+- **Genuine account emails can use the same wording.** A real "your mailbox is full" notice is rated Medium.
 - **Wording is matched against a short English list.** Other phrases, other languages and text inside images are missed.
 - **Files without a From header are rejected** rather than scored.
 

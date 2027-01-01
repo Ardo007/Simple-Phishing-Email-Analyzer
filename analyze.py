@@ -19,12 +19,26 @@ RISKY_EXTENSIONS = {
     ".html", ".htm", ".svg", ".docm", ".xlsm", ".pptm", ".iso", ".img",
 }
 
+# Demands to fix a problem with an account, the usual excuse for a fake login page
+ACCOUNT_PATTERNS = [
+    # "verify your account", "please confirm your billing details"
+    r"\b(?:verify|confirm|validate|re-?validate|authenticate|re-?activate|restore|unlock)"
+    r" (?:\w+ ){0,2}your (?:\w+ ){0,3}"
+    r"(?:account|mailbox|e-?mail|webmail|identity|password|billing|payment|membership|profile|information|details)\b",
+    # "account suspended", "mailbox will be deactivated"
+    r"\b(?:account|mailbox|membership|profile|card) (?:\w+ ){0,3}"
+    r"(?:limited|restricted|suspended|deactivated|blocked|locked|disabled|closed|terminated|cancell?ed|on hold)\b",
+    r"\b(?:mailbox|storage|quota|inbox)\b[^.!?]{0,40}\b(?:full|exceeded|limit)\b",
+    # "pending messages", "emails are on hold"
+    r"\b(?:undelivered|pending|held|blocked|quarantined) (?:\w+ ){0,2}(?:messages?|e-?mails?|mails?)\b",
+    r"\b(?:messages|e-?mails|mails) (?:\w+ ){0,4}(?:pending|held|blocked|quarantined|on hold)\b",
+    r"\b(?:keep|same|current) (?:\w+ ){0,2}password\b",
+]
+
 URGENT_PATTERNS = [
     r"\burgent\b",
     r"\bact now\b",
-    r"\bverify (?:now|immediately|your (?:account|identity|password))\b",
-    # "account suspended", "account will be suspended", "account has been locked"
-    r"\baccount (?:\w+ ){0,3}(?:suspended|locked|disabled|closed|terminated)\b",
+    r"\bverify (?:now|immediately)\b",
     r"\bpassword (?:\w+ ){0,3}(?:expires?|expired)\b",
     # A deadline only counts with a demand or a threat, because shops often say
     # things like "points are added within 48 hours"
@@ -236,10 +250,14 @@ def find_phrases(msg, patterns):
             if (match := re.search(pattern, text))]
 
 
-def check_urgency(msg):
-    found = find_phrases(msg, URGENT_PATTERNS)
-    if found:
-        phrases = ", ".join(f'"{phrase}"' for phrase in found)
+def check_wording(msg):
+    account = find_phrases(msg, ACCOUNT_PATTERNS)
+    urgent = find_phrases(msg, URGENT_PATTERNS)
+    phrases = ", ".join(f'"{phrase}"' for phrase in account + urgent)
+    if account:
+        # Enough to reach Medium without any other warning sign
+        return 20, f"Account demand: {phrases}"
+    if urgent:
         return 15, f"Urgent wording: {phrases}"
     return None
 
@@ -250,7 +268,7 @@ CHECKS = [
     check_display_name,
     check_links,
     check_attachments,
-    check_urgency,
+    check_wording,
 ]
 
 

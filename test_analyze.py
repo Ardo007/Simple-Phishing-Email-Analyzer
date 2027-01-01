@@ -4,13 +4,13 @@ import unittest
 from email import policy
 from email.parser import Parser
 
-from analyze import check_display_name, check_reply_to
+from analyze import check_display_name, check_reply_to, check_wording
 
 
-def email(**headers):
-    """Build an email from headers, such as From or Reply_To."""
+def email(body="Hello", **headers):
+    """Build an email from a body and headers, such as From or Reply_To."""
     lines = [f"{name.replace('_', '-')}: {value}" for name, value in headers.items()]
-    return Parser(policy=policy.default).parsestr("\n".join(lines) + "\n\nHello\n")
+    return Parser(policy=policy.default).parsestr("\n".join(lines) + f"\n\n{body}\n")
 
 
 class ReplyToTests(unittest.TestCase):
@@ -66,6 +66,32 @@ class DisplayNameTests(unittest.TestCase):
         msg = email(From='"university.example Admin" <it@university.example>',
                     To="student@university.example")
         self.assertIsNone(check_display_name(msg))
+
+
+class WordingTests(unittest.TestCase):
+    def test_flags_account_demands(self):
+        for body in ("Please verify your account to continue.",
+                     "Your mailbox will be deactivated.",
+                     "You have 5 pending messages.",
+                     "Click below to keep your current password."):
+            with self.subTest(body):
+                points, _ = check_wording(email(body))
+                self.assertEqual(points, 20)
+
+    def test_gives_urgent_wording_fewer_points(self):
+        points, _ = check_wording(email("This is urgent."))
+        self.assertEqual(points, 15)
+
+    def test_counts_both_kinds_only_once(self):
+        points, _ = check_wording(email("Urgent: verify your account."))
+        self.assertEqual(points, 20)
+
+    def test_allows_ordinary_wording(self):
+        for body in ("Thanks for your payment. Your receipt is attached.",
+                     "Update your profile to get a birthday voucher.",
+                     "Your order has been sent."):
+            with self.subTest(body):
+                self.assertIsNone(check_wording(email(body)))
 
 
 if __name__ == "__main__":
